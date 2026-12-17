@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+*.pyc
+transcripts*.tar.gz
+makefun-keypair.json
+wallet.json
+credentials
+.env

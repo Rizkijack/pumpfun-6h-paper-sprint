@@ -58,6 +58,8 @@ const CFG = {
 
   /** Concurrent positions at once (the harness's cap here is 5). */
   maxPositions: 5,
+  /** Tail positions at once: keep a few slots for the guardrail basket. */
+  maxTail: 3,
   /** Smallest order that pays for its own transaction fee. */
   minOrder: 15_000_000n,
   /** Buys per reply, so a full exit always fits in the same batch. */
@@ -128,6 +130,16 @@ function minBig(...values: bigint[]): bigint {
 function exposureOn(state: BotState, mint: string): bigint {
   const held = state.positions.get(mint);
   return held === undefined ? 0n : held.cost_lamports;
+}
+
+/** Open positions the tail rule manages. */
+function tailCount(state: BotState): number {
+  let n = 0;
+  for (const mint of state.positions.keys()) {
+    const t = tracks.get(mint);
+    if (t !== undefined && t.cls === 'tail') n += 1;
+  }
+  return n;
 }
 
 function onBatch(state: BotState, batch: Batch): OrderInput[] {
@@ -220,7 +232,7 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
     if (t.entered || t.trades < CFG.minTrades) continue;
 
     // The tail first: high reserve, wide trail, hold the migration upside.
-    if (real >= CFG.tailMinReal) {
+    if (real >= CFG.tailMinReal && tailCount(state) < CFG.maxTail) {
       const want = minBig(cap, CFG.tailBuy);
       const size = minBig(want, afford > 0n ? afford : 0n);
       if (size >= CFG.minOrder) {
